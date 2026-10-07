@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Donum — Coming soon</title>
+<style>
+  @font-face { font-family: Nunito; src: url('./fonts/Nunito-Variable.ttf') format('truetype'); font-weight: 1 1000; font-display: swap; }
+  @font-face { font-family: Espion; src: url('./fonts/Espion-Rounded-Regular.woff2') format('woff2'); font-display: swap; }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b0b0f}
+  canvas{display:block;width:100vw;height:100vh}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+import { spring, rng, prog, ease, track } from './lib/motion.js'
+const canvas=document.getElementById('c'), ctx=canvas.getContext('2d')
+function resize(){ const dpr=devicePixelRatio||1; canvas.width=innerWidth*dpr; canvas.height=innerHeight*dpr; canvas.style.width=innerWidth+'px'; canvas.style.height=innerHeight+'px'; ctx.setTransform(dpr,0,0,dpr,0,0) }
+addEventListener('resize',resize); resize()
+const DURATION=30
+const rnd=rng(42)
+function draw(t){
+  const W=innerWidth,H=innerHeight
+  ctx.fillStyle='#0b0b0f'; ctx.fillRect(0,0,W,H)
+  // subtle grain via rng
+  ctx.globalAlpha=0.04
+  for(let i=0;i<220;i++){ const x=rnd()*W,y=rnd()*H; ctx.fillStyle=rnd()>0.5?'#fff':'#9aa'; ctx.fillRect(x,y,1,1) }
+  ctx.globalAlpha=1
+  // Donum logo
+  const logoY = track(t,[{t:0,v:H*0.46},{t:8,v:H*0.42,ease:ease.out}])
+  ctx.textAlign='center'; ctx.fillStyle='#fff'
+  ctx.font='700 56px Nunito, system-ui, sans-serif'
+  // D in default, ONUM in Espion approximation (fallback)
+  ctx.fillText('DONUM', W/2, logoY)
+  // coming soon with spring entrance
+  const s = spring(Math.max(0,t-0.6),{stiffness:160,damping:18})
+  ctx.globalAlpha=Math.min(1,s)
+  ctx.font='400 18px Nunito, system-ui, sans-serif'
+  ctx.letterSpacing='0.22em'
+  ctx.fillStyle='rgba(255,255,255,0.82)'
+  ctx.fillText('COMING SOON', W/2, logoY+44)
+  ctx.globalAlpha=1
+  // bottom line
+  const p=prog(t,1,2.2)
+  ctx.strokeStyle=`rgba(255,255,255,${0.18+0.22*ease.inOut(p)})`
+  ctx.lineWidth=1.5
+  ctx.beginPath(); ctx.moveTo(W/2-48,H*0.62); ctx.lineTo(W/2+48,H*0.62); ctx.stroke()
+}
+window.seek=(t)=>draw(Math.max(0,Math.min(DURATION,t)))
+let start=performance.now()
+function loop(){ const t=((performance.now()-start)/1000)%DURATION; if(!window.__capturing) draw(t); requestAnimationFrame(loop) }
+loop(); window.seek(0)
+</script>
+</body>
+</html>

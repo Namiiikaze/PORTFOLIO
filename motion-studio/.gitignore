@@ -1,0 +1,6 @@
+out/.frames/
+out/*.mp4
+out/*.wav
+out/*.png
+ffmpeg-win32-x64.gz
+ffmpeg.gz

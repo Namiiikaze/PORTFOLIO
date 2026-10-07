@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Film — starter</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0a0a0f}
+  canvas{display:block;width:100vw;height:100vh}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+import { spring, rng, prog, ease, track } from '../lib/motion.js'
+
+const canvas = document.getElementById('c')
+const ctx = canvas.getContext('2d')
+function resize(){
+  const dpr = devicePixelRatio || 1
+  canvas.width = innerWidth * dpr
+  canvas.height = innerHeight * dpr
+  canvas.style.width = innerWidth + 'px'
+  canvas.style.height = innerHeight + 'px'
+  ctx.setTransform(dpr,0,0,dpr,0,0)
+}
+addEventListener('resize', resize); resize()
+
+const DURATION = 30
+
+// Your scene driven by t in seconds
+function draw(t){
+  const W = innerWidth, H = innerHeight
+  ctx.clearRect(0,0,W,H)
+  // bg
+  ctx.fillStyle = '#0a0a0f'
+  ctx.fillRect(0,0,W,H)
+
+  const p = prog(t, 2, 6)
+  const y = track(t, [{t:0,v:H*0.6},{t:6,v:H*0.4,ease:ease.out}])
+
+  ctx.fillStyle = '#fff'
+  ctx.font = '700 48px system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('Coming soon', W/2, y)
+
+  // example spring
+  const s = spring(Math.max(0,t-1), { stiffness: 180, damping: 18 })
+  ctx.globalAlpha = s
+  ctx.fillRect(W/2-60, H/2+40, 120, 4)
+  ctx.globalAlpha = 1
+}
+
+// Render contract: window.seek(t) drives the film
+window.seek = (t) => {
+  const clamped = Math.max(0, Math.min(DURATION, t))
+  draw(clamped)
+}
+// autoplay preview (not used during frame capture)
+let start = performance.now()
+function loop(){
+  const t = ((performance.now()-start)/1000) % DURATION
+  if (!window.__capturing) draw(t)
+  requestAnimationFrame(loop)
+}
+loop()
+window.seek(0)
+</script>
+</body>
+</html>
