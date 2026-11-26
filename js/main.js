@@ -199,6 +199,7 @@
       var href = link.getAttribute('href');
       // Skip: new-tab, modifier-clicks, anchors, mailto/tel, external links
       if (
+        link.hasAttribute('data-video-open') ||
         link.target === '_blank' ||
         e.metaKey || e.ctrlKey || e.shiftKey || e.altKey ||
         !href || href.charAt(0) === '#' ||
@@ -337,6 +338,43 @@
     }, { threshold: 0.25 });
 
     vids.forEach(function (v) { vio.observe(v); });
+  }
+
+  /* ---------- Film player: [data-video-open] links play their film with sound ---------- */
+  var filmLinks = document.querySelectorAll('[data-video-open]');
+  if (filmLinks.length && typeof HTMLDialogElement === 'function') {
+    var player = document.createElement('dialog');
+    player.className = 'video-lightbox';
+    player.setAttribute('aria-label', 'Video player');
+    player.innerHTML =
+      '<div class="video-lightbox__bar"><span class="video-lightbox__title"></span>' +
+      '<button type="button" class="video-lightbox__close" aria-label="Close video">' +
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
+      '</button></div><video class="video-lightbox__video" controls playsinline preload="auto"></video>';
+    document.body.appendChild(player);
+    var playerVideo = player.querySelector('video');
+    var playerTitle = player.querySelector('.video-lightbox__title');
+
+    var closePlayer = function () { playerVideo.pause(); if (player.open) player.close(); };
+    player.querySelector('.video-lightbox__close').addEventListener('click', closePlayer);
+    player.addEventListener('click', function (e) { if (e.target === player) closePlayer(); });
+    player.addEventListener('close', function () { playerVideo.pause(); body.style.overflow = ''; });
+
+    filmLinks.forEach(function (link) {
+      link.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        var src = link.getAttribute('href');
+        player.classList.toggle('is-vertical', link.hasAttribute('data-video-vertical'));
+        playerTitle.textContent = link.getAttribute('data-video-title') || '';
+        if (playerVideo.getAttribute('src') !== src) playerVideo.setAttribute('src', src);
+        playerVideo.currentTime = 0;
+        playerVideo.muted = false;
+        player.showModal();
+        body.style.overflow = 'hidden';
+        playerVideo.play().catch(function () {});
+      });
+    });
   }
 
 })();

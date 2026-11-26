@@ -55,7 +55,7 @@ function arg(name, fallback) {
 }
 function hasArg(name){ return process.argv.includes(name) }
 
-const html = arg('--html', 'donum.html')
+const html = arg('--html', 'templates/film.html')
 const W = parseInt(arg('--w', '1920'), 10)
 const H = parseInt(arg('--h', '1080'), 10)
 const fps = parseInt(arg('--fps', '60'), 10)

@@ -5,7 +5,7 @@ import { readFileSync, existsSync, mkdirSync } from 'fs'
 import { resolve } from 'path'
 
 function arg(name, fallback){ const i=process.argv.indexOf(name); return i!==-1&&process.argv[i+1]?process.argv[i+1]:fallback }
-const html = arg('--html', 'donum.html')
+const html = arg('--html', 'templates/film.html')
 const beatsPath = arg('--beats', 'out/cues.json')
 const out = arg('--out', 'out/contact.png')
 const W = parseInt(arg('--w','1920'),10), H=parseInt(arg('--h','1080'),10)

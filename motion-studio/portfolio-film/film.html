@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1440, height=1152, initial-scale=1.0">
+  <title>Ayobami Shoyombo — 3D Fly-Over Film</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body, html {
+      width: 1440px;
+      height: 1152px;
+      overflow: hidden;
+      background: #f9fbfb;
+      font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    #viewport {
+      width: 1440px;
+      height: 1152px;
+      position: relative;
+    }
+    #c3d {
+      width: 1440px;
+      height: 1152px;
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+    #overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .badge-pill {
+      position: absolute;
+      top: 44px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #FFFFFF;
+      padding: 7px 18px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+      opacity: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: #111111;
+      letter-spacing: -0.01em;
+    }
+    .badge-pill img {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+    .title-container {
+      position: absolute;
+      top: 96px;
+      width: 100%;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .title-line-1 {
+      font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 60px;
+      font-weight: 500;
+      color: #111111;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .title-line-2 {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-style: italic;
+      font-size: 76px;
+      color: #8b8b92;
+      line-height: 1.1;
+      margin-top: 4px;
+      white-space: nowrap;
+    }
+    .word {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(16px);
+      filter: blur(12px);
+      white-space: pre;
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport">
+    <canvas id="c3d" width="1440" height="1152"></canvas>
+    <div id="overlay">
+      <div class="badge-pill" id="badgePill">
+        <img id="badgeLogo" src="assets/logo.png" alt="Logo">
+        <span>Ayobami Shoyombo</span>
+      </div>
+      <div class="title-container">
+        <div class="title-line-1" id="titleLine1"></div>
+        <div class="title-line-2" id="titleLine2"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from '../node_modules/three/build/three.module.js';
+
+    const canvas = document.getElementById('c3d');
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(1440, 1152);
+    renderer.setPixelRatio(1);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf9fbfb);
+
+    // Studio floor gradient mesh
+    const floorGeo = new THREE.PlaneGeometry(12000, 12000);
+    const floorMat = new THREE.ShaderMaterial({
+      uniforms: {
+        centerColor: { value: new THREE.Color(0xf9fbfb) },
+        cornerColor: { value: new THREE.Color(0xf2f3f6) }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 centerColor;
+        uniform vec3 cornerColor;
+        varying vec2 vUv;
+        void main() {
+          float d = distance(vUv, vec2(0.5)) * 1.414;
+          vec3 c = mix(centerColor, cornerColor, smoothstep(0.1, 0.9, d));
+          gl_FragColor = vec4(c, 1.0);
+        }
+      `
+    });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.position.z = -1;
+    scene.add(floorMesh);
+
+    // Camera setup: 1440x1152, focalLength 1880px
+    const fov = 2 * Math.atan(1152 / (2 * 1880)) * (180 / Math.PI); // ~34.07 deg
+    const camera = new THREE.PerspectiveCamera(fov, 1440 / 1152, 10, 20000);
+
+    // Load textures
+    const textureLoader = new THREE.TextureLoader();
+    let pageTexture = null;
+    let logoTexture = null;
+    let layersData = null;
+
+    // Load metadata and assets
+    const [layersResp, bgTex, lgTex] = await Promise.all([
+      fetch('assets/layers.json').then(r => r.json()),
+      new Promise(res => textureLoader.load('assets/page_base.png', res)),
+      new Promise(res => textureLoader.load('assets/logo.png', res))
+    ]);
+
+    layersData = layersResp;
+    pageTexture = bgTex;
+    logoTexture = lgTex;
+
+    pageTexture.colorSpace = THREE.SRGBColorSpace;
+    pageTexture.anisotropy = 16;
+    pageTexture.generateMipmaps = true;
+    pageTexture.minFilter = THREE.LinearMipmapLinearFilter;
+    pageTexture.magFilter = THREE.LinearFilter;
+
+    logoTexture.colorSpace = THREE.SRGBColorSpace;
+    logoTexture.anisotropy = 16;
+
+    const pageWidth = layersData.pageWidth || 1440;
+    const pageHeight = layersData.pageHeight || 6731;
+
+    // 1. Page Quad on Floor (flat at z=0, rounded-corners shader)
+    const pageGeo = new THREE.PlaneGeometry(pageWidth, pageHeight, 1, 1);
+    const pageMat = new THREE.ShaderMaterial({
+      uniforms: {
+        map: { value: pageTexture },
+        radius: { value: 24.0 },
+        resolution: { value: new THREE.Vector2(pageWidth, pageHeight) },
+        fadeBelowHero: { value: 0.0 },
+        heroBottomY: { value: 660.0 / pageHeight }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D map;
+        uniform float radius;
+        uniform vec2 resolution;
+        uniform float fadeBelowHero;
+        uniform float heroBottomY;
+        varying vec2 vUv;
+
+        float roundedBox(vec2 p, vec2 b, float r) {
+          vec2 q = abs(p) - b + r;
+          return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+        }
+
+        void main() {
+          vec2 halfRes = resolution * 0.5;
+          vec2 p = (vUv - 0.5) * resolution;
+          float d = roundedBox(p, halfRes, radius);
+          float alpha = 1.0 - smoothstep(0.0, 1.5, d);
+
+          vec4 col = texture2D(map, vUv);
+
+          // Fade out everything below hero during dive
+          if (vUv.y < (1.0 - heroBottomY) && fadeBelowHero > 0.0) {
+            alpha *= (1.0 - fadeBelowHero);
+          }
+
+          gl_FragColor = vec4(col.rgb, col.a * alpha);
+        }
+      `,
+      transparent: true
+    });
+
+    const pageMesh = new THREE.Mesh(pageGeo, pageMat);
+    // Position so top of page is at y = 0, going downwards into negative y
+    pageMesh.position.set(0, -pageHeight / 2, 0);
+    scene.add(pageMesh);
+
+    // Soft wide shadow under page
+    const pageShadowGeo = new THREE.PlaneGeometry(pageWidth + 120, pageHeight + 120);
+    const pageShadowMat = new THREE.ShaderMaterial({
+      uniforms: {
+        resolution: { value: new THREE.Vector2(pageWidth + 120, pageHeight + 120) }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        void main() {
+          vec2 p = abs(vUv - 0.5) * 2.0;
+          float d = length(max(p - 0.75, 0.0));
+          float alpha = smoothstep(0.35, 0.0, d) * 0.16;
+          gl_FragColor = vec4(0.1, 0.13, 0.2, alpha);
+        }
+      `,
+      transparent: true
+    });
+    const pageShadow = new THREE.Mesh(pageShadowGeo, pageShadowMat);
+    pageShadow.position.set(0, -pageHeight / 2 - 15, -0.5);
+    scene.add(pageShadow);
+
+    // 2. Load and build quads for lifted pieces
+    const piecesGroup = new THREE.Group();
+    scene.add(piecesGroup);
+
+    const layerQuads = [];
+
+    for (const piece of layersData.pieces) {
+      if (!piece.asset) continue;
+      const tex = await new Promise(r => textureLoader.load(`assets/${piece.asset}`, r));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.generateMipmaps = true;
+
+      const pGeo = new THREE.PlaneGeometry(piece.w, piece.h);
+      const pMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false
+      });
+      const pMesh = new THREE.Mesh(pGeo, pMat);
+
+      // Shadow quad under the piece
+      const sMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        color: 0x1a2133,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false
+      });
+      const sMesh = new THREE.Mesh(pGeo, sMat);
+
+      // Initial page coordinate mapping
+      // Origin (0,0) in Three.js is page center X=0, top Y=0
+      const localX = piece.x + piece.w / 2 - pageWidth / 2;
+      const localY = -(piece.y + piece.h / 2);
+
+      pMesh.position.set(localX, localY, 0);
+      sMesh.position.set(localX, localY, -0.1);
+
+      piecesGroup.add(sMesh);
+      piecesGroup.add(pMesh);
+
+      layerQuads.push({
+        piece,
+        mesh: pMesh,
+        shadow: sMesh,
+        baseX: localX,
+        baseY: localY,
+        w: piece.w,
+        h: piece.h
+      });
+    }
+
+    // 3. Four logo tiles
+    const logoTileGroup = new THREE.Group();
+    scene.add(logoTileGroup);
+
+    const logoTiles = [];
+    for (let i = 0; i < 4; i++) {
+      const tileGeo = new THREE.PlaneGeometry(1, 1);
+      const tileMat = new THREE.MeshBasicMaterial({
+        map: logoTexture,
+        transparent: true,
+        depthWrite: false
+      });
+      const tileMesh = new THREE.Mesh(tileGeo, tileMat);
+      logoTileGroup.add(tileMesh);
+      logoTiles.push({
+        mesh: tileMesh,
+        idx: i
+      });
+    }
+
+    // 4. End Card Typography Text setup
+    const titleLine1El = document.getElementById('titleLine1');
+    const titleLine2El = document.getElementById('titleLine2');
+    const badgePillEl = document.getElementById('badgePill');
+
+    const line1Text = "Designing digital products that ship and endure.";
+    const line2Text = "crafted with precision, weight, and soul.";
+
+    function createWordSpans(container, text) {
+      container.innerHTML = '';
+      return text.split(' ').map(word => {
+        const span = document.createElement('span');
+        span.className = 'word';
+        span.textContent = word + ' ';
+        container.appendChild(span);
+        return span;
+      });
+    }
+
+    const line1Spans = createWordSpans(titleLine1El, line1Text);
+    const line2Spans = createWordSpans(titleLine2El, line2Text);
+
+    // 5. Motion Mathematical Curves & Trajectories
+    // Speed curve integration:
+    // Cruise speed is 770 px/s
+    const cruise = 770.0;
+    
+    // Sample speed at time t
+    function getSpeedRatio(t) {
+      if (t < 0) return 0;
+      if (t <= 0.6) return (t / 0.6) * 0.5; // ease from 0 to 0.5
+      if (t <= 1.25) return 0.5; // held at 0.5
+      if (t <= 1.6) return 0.5 + ((t - 1.25) / 0.35) * 0.5; // doubles to 1.0
+      if (t <= 7.3) return 1.0; // cruising
+      if (t <= 8.3) return 1.0 - ((t - 7.3) / 1.0) * (1.0 - 0.12); // easing to 0.12
+      return 0.12 * Math.max(0, 1 - (t - 8.3) / 0.5);
+    }
+
+    // Numerical integration of page position
+    const DT = 0.005;
+    const posTable = [];
+    let accumY = 280.0; // Start centred on top half of hero
+    for (let curT = 0; curT <= 15.0; curT += DT) {
+      accumY += getSpeedRatio(curT) * cruise * DT;
+      posTable.push({ t: curT, y: accumY });
+    }
+
+    function getIntegratedPageY(t) {
+      if (t <= 0) return posTable[0].y;
+      const idx = Math.min(posTable.length - 1, Math.floor(t / DT));
+      return posTable[idx].y;
+    }
+
+    // Helper functions
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const smoothstep = (a, b, x) => {
+      const t = clamp((x - a) / (b - a), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+
+    // 6. MASTER RENDER / SEEK FUNCTION
+    window.seek = function(t) {
+      const time = clamp(t, 0, 14.5);
+
+      // ==========================================
+      // PHASE 1: FLIGHT (0.0s - 8.2s)
+      // ==========================================
+      const lookY = getIntegratedPageY(time);
+      let camLookAt = new THREE.Vector3(0, -lookY, 0);
+
+      // Camera tilt: 56° off straight down = 56 * Math.PI / 180 = 0.9774 rad
+      let tiltRad = 56 * (Math.PI / 180);
+      let camDist = 1360 + (1700 - 1360) * smoothstep(0, 8.2, time);
+
+      // ==========================================
+      // PHASE 2: RISE (7.75s - 9.25s)
+      // ==========================================
+      if (time >= 7.75 && time <= 9.25) {
+        const riseP = smoothstep(7.75, 9.25, time);
+        // Tilt flattens from 56° to 0° (straight down overhead)
+        const tiltP = smoothstep(8.15, 8.95, time);
+        tiltRad = (56 * (1 - tiltP)) * (Math.PI / 180);
+
+        // Zoom out smoothly so full page fits in frame
+        // Required distance for full 6731px height:
+        const targetOverviewDist = (pageHeight / (2 * Math.tan((fov * Math.PI / 180) / 2))) * 1.08;
+        camDist = THREE.MathUtils.lerp(1700, targetOverviewDist, riseP);
+
+        // Center on whole page
+        camLookAt.y = THREE.MathUtils.lerp(camLookAt.y, -pageHeight / 2, riseP);
+      } else if (time > 9.25 && time <= 9.47) {
+        // ==========================================
+        // PHASE 3: OVERHEAD STRIP (9.25s - 9.47s)
+        // ==========================================
+        tiltRad = 0;
+        const targetOverviewDist = (pageHeight / (2 * Math.tan((fov * Math.PI / 180) / 2))) * 1.08;
+        // Creeping 3.5% closer
+        const creep = (time - 9.25) / (9.47 - 9.25) * 0.035;
+        camDist = targetOverviewDist * (1.0 - creep);
+        camLookAt.set(0, -pageHeight / 2, 0);
+      } else if (time > 9.47 && time <= 9.97) {
+        // ==========================================
+        // PHASE 4: DIVE (9.47s - 9.97s)
+        // ==========================================
+        tiltRad = 0;
+        const diveP = smoothstep(9.47, 9.97, time);
+        const targetOverviewDist = (pageHeight / (2 * Math.tan((fov * Math.PI / 180) / 2))) * 1.08;
+
+        // Hero lands as 1018px wide card:
+        // Width 1018px in 1440px viewport -> dist = 1440 / 1018 * focalLength
+        const heroCardDist = 1880 * (1440 / 1018); // 2659.3px
+        camDist = THREE.MathUtils.lerp(targetOverviewDist * 0.965, heroCardDist, diveP);
+
+        // Top drops so hero lands under the two-line title
+        // dy_world = 320px places top edge cleanly at y 350
+        const targetLookY = 320.0;
+        camLookAt.y = THREE.MathUtils.lerp(-pageHeight / 2, -targetLookY, diveP);
+
+        // Fade below hero
+        pageMat.uniforms.fadeBelowHero.value = diveP;
+        pageMat.uniforms.radius.value = THREE.MathUtils.lerp(24.0, 38.0, diveP);
+      } else if (time > 9.97) {
+        // ==========================================
+        // PHASE 5: TITLE CARD & HOLD (9.97s - 14.5s)
+        // ==========================================
+        tiltRad = 0;
+        const holdP = (time - 9.97) / (14.5 - 9.97);
+        const heroCardDist = 1880 * (1440 / 1018); // 2659.3px
+        // Creeping 2% closer during hold
+        camDist = heroCardDist * (1.0 - 0.02 * holdP);
+        camLookAt.set(0, -320.0, 0);
+
+        pageMat.uniforms.fadeBelowHero.value = 1.0;
+        pageMat.uniforms.radius.value = 38.0;
+      }
+
+      // Compute camera 3D position from look-at, distance, and tilt:
+      // Camera looks up the page (towards +y), so camera is positioned at -y offset
+      const camYOffset = -Math.sin(tiltRad) * camDist;
+      const camZ = Math.cos(tiltRad) * camDist;
+
+      camera.position.set(camLookAt.x, camLookAt.y + camYOffset, camZ);
+      camera.lookAt(camLookAt);
+
+      // ==========================================
+      // PIECE LIFTS, ROTATIONS & SHADOWS
+      // ==========================================
+      for (const item of layerQuads) {
+        const { piece, mesh, shadow, baseX, baseY, w, h } = item;
+        let z = 0;
+        let rotX = 0;
+        let curX = baseX;
+        let curY = baseY;
+
+        // 1. Hero chips lift & stand up 30° between 0.1s - 1.35s
+        if (piece.type === 'chip' && piece.y < 700) {
+          const p = smoothstep(0.1, 1.35, time);
+          z = 60 + 20 * p;
+          rotX = (30 * p) * (Math.PI / 180);
+        }
+        // 2. Section 2 main photos lift 100-130px and stand up 46° between 1.35 - 2.7s
+        else if (piece.y >= 700 && piece.y < 2200 && piece.type === 'media') {
+          const p = smoothstep(1.35, 2.7, time);
+          z = 100 + 30 * p;
+          rotX = (46 * p) * (Math.PI / 180);
+        }
+        // 3. Section 2 chips fly up to 200px, stand up 54° and pass left/right edges at 2.5s
+        else if (piece.y >= 700 && piece.y < 2200 && piece.type === 'chip') {
+          const p = smoothstep(1.35, 2.5, time);
+          z = 180 + 20 * p;
+          rotX = (54 * p) * (Math.PI / 180);
+          const dir = piece.x < pageWidth / 2 ? -1 : 1;
+          curX = baseX + dir * 550 * p;
+        }
+        // 4. Testimonial card rises from 22 to 112px, stands up 30° between 5.45 - 6.3s
+        else if (piece.type === 'testimonial' || piece.y >= 5000) {
+          const p = smoothstep(5.45, 6.3, time);
+          z = 22 + 90 * p;
+          rotX = (30 * p) * (Math.PI / 180);
+        } else {
+          // Cards float a little above the page with soft shadows
+          z = 20.0;
+        }
+
+        // Apply stand up rotation about own middle
+        mesh.position.set(curX, curY, z);
+        mesh.rotation.x = rotX;
+
+        // Shadow per spec: offset (0.10z, 4 + 0.36z), opacity 26%
+        if (z > 2) {
+          shadow.position.set(curX + 0.10 * z, curY - (4 + 0.36 * z), 0.1);
+          shadow.rotation.x = 0;
+          shadow.material.opacity = 0.26;
+        } else {
+          shadow.material.opacity = 0;
+        }
+
+        // Fade pieces out during dive below hero
+        if (time >= 9.47 && piece.y >= 700) {
+          const fade = smoothstep(9.47, 9.97, time);
+          mesh.material.opacity = 1 - fade;
+          shadow.material.opacity = 0.26 * (1 - fade);
+        }
+      }
+
+      // ==========================================
+      // FOUR LOGO TILES BEHAVIOR
+      // ==========================================
+      const tileOriginX = 220;
+      const tileOriginY = -430;
+
+      logoTiles.forEach(({ mesh, idx }) => {
+        let size = 36;
+        let tx = tileOriginX + (idx - 1.5) * 38;
+        let ty = tileOriginY;
+        let tz = 42;
+        let opacity = 1;
+
+        if (time < 0.1) {
+          size = 36;
+          tz = 42;
+          tx = tileOriginX + (idx - 1.5) * 38;
+          ty = tileOriginY;
+        } else if (time >= 0.1 && time <= 1.35) {
+          // Tiles lift, grow to 140-200px and hang just outside page top corners
+          const p = smoothstep(0.1, 1.35, time);
+          size = THREE.MathUtils.lerp(32, 175, p);
+          tz = THREE.MathUtils.lerp(12, 160, p);
+          const cornerX = (idx % 2 === 0 ? -pageWidth / 2 - 110 : pageWidth / 2 + 110);
+          const cornerY = (idx < 2 ? 60 : -120);
+          tx = THREE.MathUtils.lerp(tileOriginX + (idx - 1.5) * 44, cornerX, p);
+          ty = THREE.MathUtils.lerp(tileOriginY, cornerY, p);
+        } else if (time > 1.35 && time <= 2.4) {
+          // Trail camera 300px down page, then drift out of top
+          const p = smoothstep(1.35, 2.4, time);
+          size = 175;
+          tz = 160;
+          tx = (idx % 2 === 0 ? -pageWidth / 2 - 110 : pageWidth / 2 + 110);
+          ty = -p * 600;
+          if (p > 0.8) opacity = 1 - smoothstep(0.8, 1.0, p);
+        } else if (time > 2.4 && time < 9.47) {
+          // Drifts past edge at 5.4s
+          if (time >= 5.0 && time <= 5.8 && idx === 0) {
+            const p = (time - 5.0) / 0.8;
+            size = 240;
+            tx = -pageWidth / 2 + p * 120;
+            ty = -getIntegratedPageY(time) + 200;
+            tz = 180;
+            opacity = Math.sin(p * Math.PI);
+          } else {
+            opacity = 0;
+          }
+        } else if (time >= 9.47) {
+          // Land on hero card corners at the end:
+          // Top drops to y 283, card is 1018px wide (half width in world = 720)
+          const p = smoothstep(9.47, 9.97, time);
+          const holdP = time >= 9.97 ? (time - 9.97) / (14.5 - 9.97) : 0;
+          const driftX = Math.sin(holdP * 2) * 6;
+          const driftY = Math.cos(holdP * 2) * 4;
+
+          // Two on top corners, one crisp at right edge, two soft blurs at bottom corners
+          if (idx === 0) {
+            // Top-left corner
+            size = THREE.MathUtils.lerp(40, 76, p);
+            tz = THREE.MathUtils.lerp(200, 35, p);
+            tx = THREE.MathUtils.lerp(-400, -710, p) + driftX;
+            ty = THREE.MathUtils.lerp(-200, -10, p) + driftY;
+            opacity = p;
+          } else if (idx === 1) {
+            // Top-right corner
+            size = THREE.MathUtils.lerp(40, 76, p);
+            tz = THREE.MathUtils.lerp(200, 35, p);
+            tx = THREE.MathUtils.lerp(400, 710, p) - driftX;
+            ty = THREE.MathUtils.lerp(-200, -10, p) + driftY;
+            opacity = p;
+          } else if (idx === 2) {
+            // Crisp at right edge
+            size = THREE.MathUtils.lerp(40, 72, p);
+            tz = THREE.MathUtils.lerp(200, 30, p);
+            tx = THREE.MathUtils.lerp(500, 725, p) + driftX;
+            ty = THREE.MathUtils.lerp(-300, -320, p) - driftY;
+            opacity = p;
+          } else {
+            // Soft blur drifting in at bottom corner
+            size = THREE.MathUtils.lerp(80, 220, p);
+            tz = THREE.MathUtils.lerp(300, 180, p);
+            tx = THREE.MathUtils.lerp(-600, -740, p) + driftX * 1.5;
+            ty = THREE.MathUtils.lerp(-500, -680, p) + driftY * 1.5;
+            opacity = p * 0.45;
+          }
+        }
+
+        mesh.scale.set(size, size, 1);
+        mesh.position.set(tx, ty, tz);
+        mesh.material.opacity = opacity;
+      });
+
+      // ==========================================
+      // END CARD OVERLAY & TYPOGRAPHY CADENCE
+      // ==========================================
+      if (time < 10.0) {
+        badgePillEl.style.opacity = '0';
+        line1Spans.forEach(s => { s.style.opacity = '0'; s.style.transform = 'translateY(16px)'; s.style.filter = 'blur(12px)'; });
+        line2Spans.forEach(s => { s.style.opacity = '0'; s.style.transform = 'translateY(16px)'; s.style.filter = 'blur(12px)'; });
+      } else {
+        // 10.02s: Badge pill fades in
+        const badgeFade = smoothstep(10.02, 10.22, time);
+        badgePillEl.style.opacity = String(badgeFade);
+
+        // 10.12s: Line 1 word by word (one word every 0.06s)
+        line1Spans.forEach((span, i) => {
+          const wordStart = 10.12 + i * 0.06;
+          const wordProgress = smoothstep(wordStart, wordStart + 0.34, time);
+          span.style.opacity = String(wordProgress);
+          span.style.transform = `translateY(${(1 - wordProgress) * 16}px)`;
+          span.style.filter = `blur(${(1 - wordProgress) * 12}px)`;
+        });
+
+        // 10.36s: Line 2 (italic tail) word by word (one word every 0.05s)
+        line2Spans.forEach((span, i) => {
+          const wordStart = 10.36 + i * 0.05;
+          const wordProgress = smoothstep(wordStart, wordStart + 0.34, time);
+          span.style.opacity = String(wordProgress);
+          span.style.transform = `translateY(${(1 - wordProgress) * 16}px)`;
+          span.style.filter = `blur(${(1 - wordProgress) * 12}px)`;
+        });
+      }
+
+      // Render the 3D scene
+      renderer.render(scene, camera);
+    };
+
+    // Initialize at t=0
+    window.seek(0);
+    console.log('3D Fly-Over scene loaded and ready!');
+  </script>
+</body>
+</html>

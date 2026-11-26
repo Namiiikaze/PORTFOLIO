@@ -1,4 +1,6 @@
 out/.frames/
+films/*/work/
+films/*/media/
 out/*.mp4
 out/*.wav
 out/*.png

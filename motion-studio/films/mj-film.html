@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ayobami Shoyombo — Moonwalk</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000}
+  canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// ---------- inlined helpers (no module import: works over file:// and http) ----------
+function spring(t, { mass = 1, stiffness = 120, damping = 18, from = 0, to = 1 } = {}) {
+  const d = to - from
+  if (d === 0) return to
+  const w0 = Math.sqrt(stiffness / mass)
+  const zeta = damping / (2 * Math.sqrt(stiffness * mass))
+  if (zeta < 1) {
+    const wd = w0 * Math.sqrt(1 - zeta * zeta)
+    const A = d
+    const B = (zeta * w0 * d) / wd
+    const e = Math.exp(-zeta * w0 * t)
+    return to - e * (A * Math.cos(wd * t) + B * Math.sin(wd * t))
+  }
+  if (zeta === 1) {
+    const e = Math.exp(-w0 * t)
+    return to - e * (d + (w0 * d) * t)
+  }
+  const r1 = -w0 * (zeta - Math.sqrt(zeta * zeta - 1))
+  const r2 = -w0 * (zeta + Math.sqrt(zeta * zeta - 1))
+  const c2 = (d * r1) / (r1 - r2)
+  const c1 = d - c2
+  return to - (c1 * Math.exp(r1 * t) + c2 * Math.exp(r2 * t))
+}
+function rng(seed = 1337) {
+  let s = seed >>> 0
+  return () => { s = (1664525 * s + 1013904223) >>> 0; return s / 0xffffffff }
+}
+function prog(t, a, b) { if (t <= a) return 0; if (t >= b) return 1; return (t - a) / (b - a) }
+const ease = {
+  inOut: x => (x < 0.5 ? 2*x*x : 1 - Math.pow(-2*x + 2, 2) / 2),
+  out: x => 1 - Math.pow(1 - x, 3),
+  in: x => x*x*x,
+  linear: x => x,
+  outBack: x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3*Math.pow(x-1,3) + c1*Math.pow(x-1,2) }
+}
+function track(t, kf) {
+  if (!kf.length) return 0
+  if (t <= kf[0].t) return kf[0].v
+  if (t >= kf[kf.length-1].t) return kf[kf.length-1].v
+  for (let i = 0; i < kf.length - 1; i++) {
+    const a = kf[i], b = kf[i+1]
+    if (t >= a.t && t <= b.t) {
+      const p = (t - a.t) / (b.t - a.t)
+      return a.v + (b.v - a.v) * (b.ease || ease.inOut)(p)
+    }
+  }
+  return kf[kf.length-1].v
+}
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+const lerp = (a, b, t) => a + (b - a) * t
+const clamp01 = x => Math.max(0, Math.min(1, x))
+const sm = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t*t*(3-2*t) }
+
+// ---------- setup ----------
+const W = 1920, H = 1080, DURATION = 50
+const canvas = document.getElementById('c')
+const ctx = canvas.getContext('2d', { alpha: false })
+
+const dpr = Math.min(2, window.devicePixelRatio || 1)
+canvas.width = W * dpr
+canvas.height = H * dpr
+canvas.style.width = '100%'
+canvas.style.height = '100%'
+ctx.scale(dpr, dpr)
+
+// real assets: from motion-studio/films/, the MJ media lives at ../../assets/mj/
+const video = document.createElement('video')
+video.src = '../../assets/mj-moonwalk-full-silent.mp4'
+video.muted = true
+video.playsInline = true
+video.preload = 'auto'
+let videoReady = false
+video.addEventListener('loadeddata', () => { videoReady = true })
+
+const still = new Image()
+still.src = '../../assets/mj-toe-stand.jpg'
+let stillReady = false
+still.addEventListener('load', () => { stillReady = true })
+
+// ---------- palette ----------
+const INK = '#000000'
+const BLUE = '#2f6bff'
+const BLUE_HOT = '#6ea8ff'
+const BLUE_PALE = '#c9ddff'
+const WHITE = '#f4f7ff'
+
+const BPM = 120, BEAT = 60 / BPM
+const beatPhase = t => (t / BEAT) % 1
+const pulse = (t, decay = 6) => Math.exp(-beatPhase(t) * decay)
+
+// ---------- draw helpers ----------
+function drawVideoCover(rect, alpha = 1, filter = 'none', tint = null) {
+  if (!videoReady) return
+  const vw = video.videoWidth || 1920
+  const vh = video.videoHeight || 1080
+  const scale = Math.max(rect.w / vw, rect.h / vh)
+  const dw = vw * scale, dh = vh * scale
+  const dx = rect.x + (rect.w - dw) / 2
+  const dy = rect.y + (rect.h - dh) / 2
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.filter = filter
+  ctx.beginPath(); ctx.rect(rect.x, rect.y, rect.w, rect.h); ctx.clip()
+  try { ctx.drawImage(video, dx, dy, dw, dh) } catch (e) {}
+  if (tint) {
+    ctx.globalCompositeOperation = 'screen'
+    ctx.fillStyle = tint
+    ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
+    ctx.globalCompositeOperation = 'source-over'
+  }
+  ctx.restore()
+}
+
+function drawStillCover(rect, alpha = 1, filter = 'none') {
+  if (!stillReady) return
+  const iw = still.naturalWidth, ih = still.naturalHeight
+  const scale = Math.max(rect.w / iw, rect.h / ih)
+  const dw = iw * scale, dh = ih * scale
+  const dx = rect.x + (rect.w - dw) / 2
+  const dy = rect.y + (rect.h - dh) / 2
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.filter = filter
+  ctx.beginPath(); ctx.rect(rect.x, rect.y, rect.w, rect.h); ctx.clip()
+  ctx.drawImage(still, dx, dy, dw, dh)
+  ctx.restore()
+}
+
+function scanlines(t, spacing = 4, alpha = 0.22, drift = 0) {
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.fillStyle = '#000'
+  const off = (t * 18 + drift) % spacing
+  for (let y = -spacing + off; y < H; y += spacing) ctx.fillRect(0, y, W, 1.4)
+  ctx.restore()
+}
+
+function streaks(t, y, count, alpha, spread) {
+  ctx.save()
+  ctx.strokeStyle = BLUE_HOT
+  ctx.lineWidth = 1.5
+  for (let i = 0; i < count; i++) {
+    const r = rng(i * 977 + 13)()
+    const yy = y + (r - 0.5) * spread
+    const len = W * (0.35 + rng(i * 131 + 7)() * 0.65)
+    const x = ((rng(i * 37 + 3)() * W) + t * (60 + r * 120)) % (W + len) - len
+    ctx.globalAlpha = alpha * (0.25 + rng(i * 53 + 11)() * 0.75) * Math.max(0, 1 - Math.abs((yy - y) / spread) * 1.6)
+    ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + len, yy); ctx.stroke()
+  }
+  ctx.restore()
+}
+
+function type(text, x, y, size, { alpha = 1, color = WHITE, spacing = 0.02, weight = 900, italic = true, align = 'center' } = {}) {
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.fillStyle = color
+  ctx.font = `${italic ? 'italic ' : ''}${weight} ${size}px "Helvetica Neue", Helvetica, Arial, sans-serif`
+  ctx.textAlign = align
+  ctx.textBaseline = 'middle'
+  try { ctx.letterSpacing = `${size * spacing}px` } catch (e) {}
+  ctx.fillText(text, x, y)
+  ctx.restore()
+}
+
+// ---------- scene ----------
+function draw(t) {
+  ctx.fillStyle = INK
+  ctx.fillRect(0, 0, W, H)
+
+  // ACT 1 — BOOT / GRID (0–6)
+  if (t < 6.4) {
+    const p = sm(0, 0.9, t)
+    ctx.save()
+    ctx.strokeStyle = BLUE
+    ctx.lineWidth = 1
+    const horizon = H * 0.66
+    for (let i = 0; i < 14; i++) {
+      const y = horizon + Math.pow(i / 13, 2.1) * (H - horizon)
+      ctx.globalAlpha = (0.55 - i * 0.03) * p
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke()
+    }
+    for (let i = -12; i <= 12; i++) {
+      ctx.globalAlpha = 0.22 * p
+      ctx.beginPath(); ctx.moveTo(W/2 + i*60, horizon); ctx.lineTo(W/2 + i*300, H); ctx.stroke()
+    }
+    ctx.restore()
+
+    type('HE', W/2, H*0.44, 210, { alpha: sm(0.7,1.2,t)*(1-sm(5.2,5.9,t)), spacing: 0.02 })
+    type('WROTE IT', W/2, H*0.44, 210, { alpha: sm(2.6,3.1,t)*(1-sm(5.2,5.9,t)), spacing: 0.01 })
+    type('AND HE WALKED IT', W/2, H*0.80, 92, { alpha: sm(3.6,4.2,t)*(1-sm(5.2,5.9,t)), spacing: 0.04, color: BLUE_HOT })
+    scanlines(t, 4, 0.18)
+  }
+
+  // ACT 2 — TOE STAND / BILLBOARD (6–13)
+  if (t >= 5.6 && t < 13.4) {
+    const p = sm(5.6, 7.0, t)
+    const out = 1 - sm(12.6, 13.4, t)
+    drawStillCover({ x: 0, y: H*0.18, w: W, h: H*0.64 }, p * 0.95 * out, `brightness(${0.55 + 0.45*p}) saturate(1.35)`)
+    streaks(t, H*0.30, 26, 0.5*p*out, H*0.22)
+    streaks(t, H*0.72, 18, 0.35*p*out, H*0.16)
+
+    const pop = spring(Math.max(0, t - 8.4), { stiffness: 170, damping: 16 })
+    ctx.save(); ctx.translate(W/2, H*0.52); const sc = 0.86 + 0.14*pop; ctx.scale(sc, sc)
+    type('MOONWALK', 0, 0, 190, { alpha: sm(8.2,8.6,t)*out, spacing: 0.03 })
+    ctx.restore()
+    type('A METHOD, NOT A MOVE', W/2, H*0.66, 40, { alpha: sm(9.0,9.6,t)*out*0.9, spacing: 0.22, color: BLUE_PALE })
+
+    ctx.save(); ctx.globalAlpha = 0.10*pulse(t,7)*out; ctx.fillStyle = BLUE_HOT; ctx.fillRect(0,0,W,H); ctx.restore()
+    scanlines(t, 5, 0.24, 40)
+  }
+
+  // ACT 3 — THE WALK / TRIPTYCH (13–21)
+  if (t >= 12.4 && t < 21.4 && videoReady) {
+    const out = 1 - sm(20.4, 21.4, t)
+    const vt = clamp(0.15 + (t - 12.4) * 0.85, 0, Math.max(0, (video.duration || 30) - 0.2))
+    if (Math.abs(video.currentTime - vt) > 0.06) video.currentTime = vt
+
+    const gap = 34, pw = (W - gap*4)/3, ph = pw*9/16, y = (H - ph)/2
+    for (let i = 0; i < 3; i++) {
+      const x = gap + i*(pw + gap)
+      const stagger = sm(12.4 + i*0.16, 13.3 + i*0.16, t)
+      const lift = (1 - stagger) * 90
+      drawVideoCover({ x, y: y + lift, w: pw, h: ph }, stagger*out,
+        `brightness(${i===1?1.15:0.55}) contrast(1.15) blur(${i===1?0:2.5}px) saturate(${i===0?0.2:1.4})`,
+        i === 0 ? 'rgba(47,107,255,0.35)' : null)
+      ctx.save(); ctx.globalAlpha = 0.7*stagger*out; ctx.strokeStyle = BLUE; ctx.lineWidth = 1.5
+      ctx.strokeRect(x, y+lift, pw, ph); ctx.restore()
+    }
+    type('ONE', W/2, H*0.12, 34, { alpha: sm(13.4,13.9,t)*out, spacing: 0.3, color: BLUE_PALE })
+    type('BACKWARD', W/2, H*0.90, 34, { alpha: sm(13.9,14.4,t)*out, spacing: 0.3, color: BLUE_PALE })
+    scanlines(t, 4, 0.14)
+  }
+
+  // ACT 4 — MULTIPLY / GRID (21–29)
+  if (t >= 20.4 && t < 29.4 && videoReady) {
+    const out = 1 - sm(28.4, 29.4, t)
+    const vt = clamp(0.15 + (t - 20.4) * 0.9, 0, Math.max(0, (video.duration || 30) - 0.2))
+    if (Math.abs(video.currentTime - vt) > 0.06) video.currentTime = vt
+
+    const cols = 4, rows = 2, gap = 18
+    const cw = (W - gap*(cols+1))/cols, ch = (H - gap*(rows+1))/rows
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const i = r*cols + c
+      const s = sm(20.4 + i*0.07, 21.2 + i*0.07, t)
+      const inset = (1 - s) * 26
+      drawVideoCover({ x: gap + c*(cw+gap) + inset, y: gap + r*(ch+gap) + inset, w: cw - inset*2, h: ch - inset*2 },
+        s*out, `brightness(${0.35 + (i%3)*0.28}) contrast(1.2) saturate(${i%2?0.15:1.5})`,
+        i%2 ? null : 'rgba(47,107,255,0.22)')
+    }
+    type('EVERY FRAME IS THE SAME FRAME', W/2, H/2, 62, { alpha: sm(23.2,24.0,t)*out, spacing: 0.06 })
+    scanlines(t, 4, 0.12)
+  }
+
+  // ACT 5 — PUSH IN (29–39)
+  if (t >= 28.4 && t < 39.6 && videoReady) {
+    const out = 1 - sm(38.4, 39.6, t)
+    const vt = clamp(0.15 + (t - 28.4) * 1.1, 0, Math.max(0, (video.duration || 30) - 0.2))
+    if (Math.abs(video.currentTime - vt) > 0.06) video.currentTime = vt
+
+    const zoom = track(t, [
+      { t: 28.4, v: 1.0, ease: ease.out },
+      { t: 34.0, v: 2.6, ease: ease.inOut },
+      { t: 38.4, v: 4.4, ease: ease.in }
+    ])
+    for (let i = 9; i >= 0; i--) {
+      const k = i / 8
+      const s = (1 + k*0.55) / zoom
+      drawVideoCover({ x: (W - W*s)/2, y: (H - H*s)/2, w: W*s, h: H*s },
+        (0.18 + 0.82*(1-k))*out, `brightness(${1.25 - k*0.95}) contrast(1.25) saturate(${k>0.5?0.1:1.3})`)
+    }
+    const flash = sm(35.0, 35.15, t) * (1 - sm(35.15, 36.2, t))
+    if (flash > 0.01) {
+      ctx.save(); ctx.globalCompositeOperation = 'screen'
+      drawStillCover({ x: 0, y: 0, w: W, h: H }, flash*0.55, 'invert(1)')
+      ctx.restore()
+    }
+    type('SMOOTH', W/2, H*0.5 - 70, 150, { alpha: sm(31.0,31.5,t)*out, spacing: 0.06 })
+    type('CRIMINAL', W/2, H*0.5 + 70, 150, { alpha: sm(32.0,32.5,t)*out, spacing: 0.06 })
+    type('SYSTEMS THAT MOVE WITHOUT SLIPPING', W/2, H*0.68, 34, { alpha: sm(33.0,33.7,t)*out, spacing: 0.2, color: BLUE_PALE })
+    scanlines(t, 5, 0.2, 90)
+  }
+
+  // ACT 6 — CLOSE (39–50)
+  if (t >= 39.0) {
+    const p = sm(39.0, 40.6, t)
+    if (videoReady) {
+      const vt = clamp(1.0 + (t - 39.0)*0.7, 0, Math.max(0, (video.duration || 30) - 0.2))
+      if (Math.abs(video.currentTime - vt) > 0.06) video.currentTime = vt
+      drawVideoCover({ x: 0, y: 0, w: W, h: H }, 0.30*p, 'brightness(0.4) saturate(0.3) blur(3px)')
+    }
+    ctx.save(); ctx.globalAlpha = 0.55*p; ctx.fillStyle = INK; ctx.fillRect(0,0,W,H); ctx.restore()
+
+    const nameP = spring(Math.max(0, t - 40.2), { stiffness: 150, damping: 17 })
+    ctx.save(); ctx.translate(W/2, H*0.40); const sc = 0.92 + 0.08*nameP; ctx.scale(sc, sc)
+    type('AYOBAMI SHOYOMBO', 0, 0, 118, { alpha: sm(40.0,40.6,t), spacing: 0.02 })
+    ctx.restore()
+    type('PRODUCT DESIGN · MOTION · INTERFACE', W/2, H*0.50, 32, { alpha: sm(41.2,41.8,t), spacing: 0.28, color: BLUE_PALE })
+
+    ctx.save()
+    const ruleW = 520 * sm(41.8, 42.6, t)
+    ctx.globalAlpha = 0.8; ctx.strokeStyle = BLUE; ctx.lineWidth = 1.5
+    ctx.beginPath(); ctx.moveTo(W/2 - ruleW/2, H*0.575); ctx.lineTo(W/2 + ruleW/2, H*0.575); ctx.stroke()
+    ctx.restore()
+
+    const rollT = sm(42.4, 43.0, t)
+    const rollX = lerp(W + 400, -W - 400, clamp01((t - 42.4)/6.4))
+    type('INSPIRED BY THE GREATEST · NO GENERATED IMAGERY · EVERY FRAME REAL',
+      rollX, H*0.62, 26, { alpha: rollT, spacing: 0.18, color: '#8fb4ff', weight: 700 })
+
+    const endPop = spring(Math.max(0, t - 46.0), { stiffness: 160, damping: 15 })
+    if (t > 45.9) {
+      ctx.save(); ctx.globalAlpha = sm(45.9, 46.3, t); ctx.fillStyle = BLUE
+      const bw = 250*endPop, bh = 58
+      ctx.beginPath(); ctx.roundRect(W/2 - bw/2, H*0.72 - bh/2, bw, bh, bh/2); ctx.fill(); ctx.restore()
+      type('SAY HI', W/2, H*0.72, 26, { alpha: sm(46.1,46.5,t), color: WHITE, spacing: 0.24 })
+    }
+
+    const fade = sm(48.6, 50, t)
+    if (fade > 0) { ctx.save(); ctx.globalAlpha = fade; ctx.fillStyle = INK; ctx.fillRect(0,0,W,H); ctx.restore() }
+    scanlines(t, 4, 0.10)
+  }
+
+  // vignette
+  ctx.save(); ctx.globalCompositeOperation = 'screen'
+  const vig = ctx.createRadialGradient(W/2, H/2, H*0.25, W/2, H/2, H*0.85)
+  vig.addColorStop(0, 'rgba(20,40,110,0.10)')
+  vig.addColorStop(1, 'rgba(0,0,0,0.55)')
+  ctx.fillStyle = vig; ctx.fillRect(0,0,W,H); ctx.restore()
+
+  // grain
+  const g = rng(Math.floor(t*24)*7919 + 17)
+  ctx.save(); ctx.globalAlpha = 0.045; ctx.fillStyle = '#ffffff'
+  for (let i = 0; i < 420; i++) ctx.fillRect(g()*W, g()*H, 1.4, 1.4)
+  ctx.restore()
+}
+
+// ---------- render contract ----------
+window.seek = t => draw(Math.max(0, Math.min(DURATION, t)))
+
+// preview loop
+let start = performance.now()
+function loop() {
+  const t = ((performance.now() - start) / 1000) % DURATION
+  if (!window.__capturing) draw(t)
+  requestAnimationFrame(loop)
+}
+loop()
+window.seek(0)
+window.__filmReady = true
+console.log('film ready')
+</script>
+</body>
+</html>

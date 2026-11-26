@@ -1,0 +1,285 @@
+{
+  "pageWidth": 1440,
+  "pageHeight": 6731,
+  "pieces": [
+    {
+      "id": "hero_card",
+      "type": "hero",
+      "x": 0,
+      "y": 186.21875,
+      "w": 1440,
+      "h": 512.515625,
+      "asset": "hero_card.png"
+    },
+    {
+      "id": "project_card_1",
+      "type": "project_card",
+      "x": 72,
+      "y": 788.453125,
+      "w": 1296,
+      "h": 1012.984375,
+      "asset": "project_card_1.png"
+    },
+    {
+      "id": "project_media_1",
+      "type": "media",
+      "x": 72,
+      "y": 788.453125,
+      "w": 751.6875,
+      "h": 469.796875,
+      "asset": "project_media_1.png"
+    },
+    {
+      "id": "chip_1_1",
+      "type": "chip",
+      "x": 866.875,
+      "y": 797.453125,
+      "w": 99.328125,
+      "h": 26.3125,
+      "asset": "chip_1_1.png"
+    },
+    {
+      "id": "chip_1_2",
+      "type": "chip",
+      "x": 866.875,
+      "y": 1040.21875,
+      "w": 95.109375,
+      "h": 32.234375,
+      "asset": "chip_1_2.png"
+    },
+    {
+      "id": "chip_1_3",
+      "type": "chip",
+      "x": 969.984375,
+      "y": 1040.21875,
+      "w": 132.5625,
+      "h": 32.234375,
+      "asset": "chip_1_3.png"
+    },
+    {
+      "id": "chip_1_4",
+      "type": "chip",
+      "x": 1110.546875,
+      "y": 1040.21875,
+      "w": 106.171875,
+      "h": 32.234375,
+      "asset": "chip_1_4.png"
+    },
+    {
+      "id": "project_card_2",
+      "type": "project_card",
+      "x": 72,
+      "y": 1971.15625,
+      "w": 626.40625,
+      "h": 549.21875,
+      "asset": "project_card_2.png"
+    },
+    {
+      "id": "project_media_2",
+      "type": "media",
+      "x": 72,
+      "y": 1971.15625,
+      "w": 626.40625,
+      "h": 469.796875,
+      "asset": "project_media_2.png"
+    },
+    {
+      "id": "project_card_3",
+      "type": "project_card",
+      "x": 741.59375,
+      "y": 1971.15625,
+      "w": 626.40625,
+      "h": 549.21875,
+      "asset": "project_card_3.png"
+    },
+    {
+      "id": "project_media_3",
+      "type": "media",
+      "x": 741.59375,
+      "y": 1971.15625,
+      "w": 626.40625,
+      "h": 469.796875,
+      "asset": "project_media_3.png"
+    },
+    {
+      "id": "project_card_4",
+      "type": "project_card",
+      "x": 72,
+      "y": 2577.96875,
+      "w": 626.40625,
+      "h": 549.21875,
+      "asset": "project_card_4.png"
+    },
+    {
+      "id": "project_media_4",
+      "type": "media",
+      "x": 72,
+      "y": 2577.96875,
+      "w": 626.40625,
+      "h": 469.796875,
+      "asset": "project_media_4.png"
+    },
+    {
+      "id": "project_card_5",
+      "type": "project_card",
+      "x": 741.59375,
+      "y": 2577.96875,
+      "w": 626.40625,
+      "h": 549.21875,
+      "asset": "project_card_5.png"
+    },
+    {
+      "id": "project_media_5",
+      "type": "media",
+      "x": 741.59375,
+      "y": 2577.96875,
+      "w": 626.40625,
+      "h": 469.796875,
+      "asset": "project_media_5.png"
+    },
+    {
+      "id": "project_card_6",
+      "type": "project_card",
+      "x": 72,
+      "y": 3296.90625,
+      "w": 626.40625,
+      "h": 513.109375,
+      "asset": "project_card_6.png"
+    },
+    {
+      "id": "project_media_6",
+      "type": "media",
+      "x": 72,
+      "y": 3296.90625,
+      "w": 626.40625,
+      "h": 469.796875,
+      "asset": "project_media_6.png"
+    },
+    {
+      "id": "project_card_7",
+      "type": "project_card",
+      "x": 741.59375,
+      "y": 3296.90625,
+      "w": 626.40625,
+      "h": 513.109375,
+      "asset": "project_card_7.png"
+    },
+    {
+      "id": "project_media_7",
+      "type": "media",
+      "x": 741.59375,
+      "y": 3296.90625,
+      "w": 626.40625,
+      "h": 469.796875,
+      "asset": "project_media_7.png"
+    },
+    {
+      "id": "project_card_8",
+      "type": "project_card",
+      "x": 72,
+      "y": 3867.609375,
+      "w": 626.40625,
+      "h": 513.109375,
+      "asset": "project_card_8.png"
+    },
+    {
+      "id": "project_media_8",
+      "type": "media",
+      "x": 72,
+      "y": 3867.609375,
+      "w": 626.40625,
+      "h": 469.796875,
+      "asset": "project_media_8.png"
+    },
+    {
+      "id": "project_card_9",
+      "type": "project_card",
+      "x": 72,
+      "y": 4550.4375,
+      "w": 626.40625,
+      "h": 395.65625,
+      "asset": "project_card_9.png"
+    },
+    {
+      "id": "project_media_9",
+      "type": "media",
+      "x": 72,
+      "y": 4550.4375,
+      "w": 626.40625,
+      "h": 352.34375,
+      "asset": "project_media_9.png"
+    },
+    {
+      "id": "project_card_10",
+      "type": "project_card",
+      "x": 741.59375,
+      "y": 4550.4375,
+      "w": 626.40625,
+      "h": 395.65625,
+      "asset": "project_card_10.png"
+    },
+    {
+      "id": "project_media_10",
+      "type": "media",
+      "x": 741.59375,
+      "y": 4550.4375,
+      "w": 626.40625,
+      "h": 352.34375,
+      "asset": "project_media_10.png"
+    },
+    {
+      "id": "project_card_11",
+      "type": "project_card",
+      "x": 72,
+      "y": 5003.6875,
+      "w": 626.40625,
+      "h": 395.65625,
+      "asset": "project_card_11.png"
+    },
+    {
+      "id": "project_media_11",
+      "type": "media",
+      "x": 72,
+      "y": 5003.6875,
+      "w": 626.40625,
+      "h": 352.34375,
+      "asset": "project_media_11.png"
+    },
+    {
+      "id": "project_card_12",
+      "type": "project_card",
+      "x": 741.59375,
+      "y": 5003.6875,
+      "w": 626.40625,
+      "h": 395.65625,
+      "asset": "project_card_12.png"
+    },
+    {
+      "id": "project_media_12",
+      "type": "media",
+      "x": 741.59375,
+      "y": 5003.6875,
+      "w": 626.40625,
+      "h": 352.34375,
+      "asset": "project_media_12.png"
+    },
+    {
+      "id": "testimonial_card",
+      "type": "testimonial",
+      "x": 0,
+      "y": 5559.34375,
+      "w": 1440,
+      "h": 551.5,
+      "asset": "testimonial_card.png"
+    },
+    {
+      "id": "footer_card",
+      "type": "footer",
+      "x": 0,
+      "y": 6110.84375,
+      "w": 1440,
+      "h": 620,
+      "asset": "footer_card.png"
+    }
+  ]
+}

@@ -5,11 +5,11 @@
 - `window.seek` must be synchronous and deterministic. No `Date.now()` in draw path.
 
 ## Look
-- Nunito variable for headings/UI; Espion Rounded Regular for "ONUM" in Donum logo; Inter/Noto fallbacks for Figma screens.
+- Nunito / Inter / Noto Sans typography; clean vector rendering for UI chrome and screens.
 - Keep grain subtle; prefer yuv420p + CRF 16.
 
 ## Sound
-- Score via `score.mjs` + `sfx.mjs` → 48kHz WAV; loudness-normalize to -14 LUFS via `mix.py`.
+- Sound via `sfx.mjs` + beat-grid cues → 48kHz WAV; loudness-normalize to -14 LUFS via `mix.py`.
 
 ## Critique loop
 - Contact sheet per beat (`contact.mjs`), strip, phone check, loop check, poster via `qa.sh`.

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Rolla reel · graphic cards</title>
+<!--
+  Graphic cards for the Rolla showreel. One page, many cards: ?card=title|storyboard|flyers|end|duo|mask|cap&text=…
+  Render contract: window.ready === true once fonts + images are loaded; window.seek(t) draws frame t (seconds),
+  synchronously and deterministically. build.mjs captures frames with Playwright and pipes them to ffmpeg.
+-->
+<style>
+  @font-face { font-family: Inter; src: url('/motion-studio/fonts/Inter-Variable.ttf') format('truetype'); font-weight: 100 900; }
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+(async function () {
+  'use strict';
+  const q = new URLSearchParams(location.search);
+  const card = q.get('card') || 'title';
+  const W = 1920, H = 1080;
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+
+  const BEAT = 60 / 123;                       // launch-film track tempo
+  const DUO_X = [700, 1220];                   // left edges of the two 9:16 slots (keep in sync with build.mjs)
+  const C = { ink: '#0E0B24', indigo: '#3C329D', pink: '#D94F8D', lav: '#F1EEFB', white: '#FFFFFF' };
+
+  /* ---------- helpers ---------- */
+  const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+  const prog = (t, a, d) => clamp01((t - a) / d);
+  const expoOut = x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+  const cubicInOut = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  // closed-form underdamped spring, 0 → 1
+  function spring(t, k = 170, c = 20) {
+    if (t <= 0) return 0;
+    const w0 = Math.sqrt(k), z = c / (2 * w0);
+    if (z >= 1) return 1 - (1 + w0 * t) * Math.exp(-w0 * t);
+    const wd = w0 * Math.sqrt(1 - z * z);
+    return 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + (z * w0 / wd) * Math.sin(wd * t));
+  }
+  function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+  function glow(x, y, r, hex, a) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, rgba(hex, a)); g.addColorStop(1, rgba(hex, 0));
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  function loadImg(src) {
+    return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('img ' + src)); i.src = src; });
+  }
+  function text(str, x, y, { size = 40, weight = 500, color = C.white, align = 'left', track = 0, alpha = 1 } = {}) {
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.font = `${weight} ${size}px Inter`;
+    ctx.letterSpacing = track + 'em';
+    ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = color; ctx.fillText(str, x, y);
+    ctx.restore();
+  }
+  // masked rise: text slides up out of a clip line, as in the Rolla films
+  function rise(str, x, y, t, t0, opts = {}) {
+    const k = expoOut(prog(t, t0, opts.dur || 0.9));
+    if (k <= 0) return;
+    const size = opts.size || 40;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, y - size * 1.05, W, size * 1.4); ctx.clip();
+    text(str, x, y + (1 - k) * size * 1.1, opts);
+    ctx.restore();
+  }
+  function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+  function bgDark(t) {
+    ctx.fillStyle = C.ink; ctx.fillRect(0, 0, W, H);
+    glow(W * 0.80 + Math.sin(t * 0.7) * 50, H * 0.92, 980, C.indigo, 0.9);
+    glow(W * 0.98 + Math.cos(t * 0.5) * 30, H * 1.02, 640, C.pink, 0.55);
+    glow(W * 0.06, -H * 0.12, 760, C.indigo, 0.38);
+  }
+  function grain(seed, amt) {
+    // light deterministic grain, keeps big flat gradients from banding
+    let s = seed * 9301 + 49297;
+    ctx.save(); ctx.globalAlpha = amt;
+    for (let i = 0; i < 1400; i++) {
+      s = (s * 9301 + 49297) % 233280; const x = (s / 233280) * W;
+      s = (s * 9301 + 49297) % 233280; const y = (s / 233280) * H;
+      ctx.fillStyle = i & 1 ? '#fff' : '#000'; ctx.fillRect(x, y, 2, 2);
+    }
+    ctx.restore();
+  }
+  function pill(x, y, label, { dark = true, size = 24 } = {}) {
+    ctx.save();
+    ctx.font = `500 ${size}px Inter`; ctx.letterSpacing = '0em';
+    const tw = ctx.measureText(label).width;
+    const h = size * 2.1, padL = size * 1.55, padR = size * 0.95, w = tw + padL + padR;
+    ctx.shadowColor = 'rgba(8,6,24,0.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 6;
+    roundRect(x, y, w, h, h / 2);
+    ctx.fillStyle = dark ? 'rgba(14,11,36,0.78)' : 'rgba(255,255,255,0.86)'; ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = dark ? 'rgba(255,255,255,0.14)' : 'rgba(60,50,157,0.14)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + size * 0.85, y + h / 2, size * 0.24, 0, Math.PI * 2); ctx.fillStyle = C.pink; ctx.fill();
+    ctx.fillStyle = dark ? C.white : C.ink; ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + padL, y + h / 2 + 1);
+    ctx.restore();
+    return w;
+  }
+
+  await document.fonts.load('500 40px Inter');
+  await document.fonts.load('600 40px Inter');
+  await document.fonts.load('700 40px Inter');
+
+  /* ---------- cards ---------- */
+  const FLYERS = ['send-money-globally', 'your-business-without-borders', 'for-solopreneurs', 'loved-by-global-users', 'ready-to-go-global', 'built-for-teams-hiring-globally'];
+  let imgs = {};
+  if (card === 'flyers') {
+    const list = await Promise.all(FLYERS.map(n => loadImg('/assets/Rolla/flyers/' + n + '.jpg')));
+    imgs.flyers = list;
+  }
+  if (card === 'storyboard') imgs.board = await loadImg('/motion-studio/films/rolla-reel/media/storyboard.jpg');
+
+  const cards = {
+    title(t) {
+      bgDark(t); grain(1 + Math.floor(t * 30), 0.035);
+      const x = 160;
+      // pink rule + kicker
+      const kr = expoOut(prog(t, 0.05, 0.8));
+      ctx.fillStyle = C.pink; ctx.fillRect(x, 381, 64 * kr, 4);
+      rise('CURRENTLY  ·  NOV 2026 — NOW', x + 88, 395, t, 0.12, { size: 24, weight: 600, track: 0.2, color: 'rgba(255,255,255,0.66)' });
+      rise('Rolla Pay', x - 8, 590, t, BEAT * 1, { size: 188, weight: 650, track: -0.035, dur: 1.0 });
+      rise('Motion & visual design', x, 690, t, BEAT * 2, { size: 52, weight: 500, track: -0.01, color: 'rgba(255,255,255,0.84)' });
+      const fb = expoOut(prog(t, BEAT * 3, 0.8));
+      ctx.fillStyle = `rgba(255,255,255,${0.16 * fb})`; ctx.fillRect(x, H - 168, (W - x * 2) * fb, 1.5);
+      text('Ayobami Shoyombo', x, H - 112, { size: 26, weight: 500, alpha: fb, color: 'rgba(255,255,255,0.9)' });
+      text('Launch film  ·  Product films  ·  Logo motion  ·  Social', W - x, H - 112, { size: 26, weight: 500, align: 'right', alpha: fb, color: 'rgba(255,255,255,0.56)' });
+    },
+
+    storyboard(t) {
+      const b = imgs.board;                    // 2400 px wide board
+      ctx.fillStyle = '#454545'; ctx.fillRect(0, 0, W, H);
+      const k = cubicInOut(prog(t, 0, 3.9));
+      const s = 1.16 - 0.16 * k;               // gentle pull-back while panning down the board
+      const bx = -120 - 200 * k, by = -70 - 1260 * k;
+      ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(s, s); ctx.translate(-W / 2, -H / 2);
+      ctx.drawImage(b, bx, by, b.width, b.height);
+      ctx.restore();
+      const v = ctx.createLinearGradient(0, 0, 0, H);
+      v.addColorStop(0, 'rgba(20,18,30,0.55)'); v.addColorStop(0.22, 'rgba(20,18,30,0)');
+      v.addColorStop(0.8, 'rgba(20,18,30,0)'); v.addColorStop(1, 'rgba(20,18,30,0.5)');
+      ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+      const a = expoOut(prog(t, 0.1, 0.7));
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(0, (1 - a) * 16);
+      pill(56, 52, 'Storyboard → motion  ·  Hire offshore with Rolla');
+      ctx.restore();
+    },
+
+    flyers(t) {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, '#F4F1FD'); g.addColorStop(1, '#E6E0FA');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      glow(W * 0.88, H * 1.05, 820, C.pink, 0.22);
+      glow(W * 0.12, -H * 0.1, 820, C.indigo, 0.16);
+      const ch = 560, cw = ch * 0.8, gap = 28, total = FLYERS.length * cw + (FLYERS.length - 1) * gap;
+      const startX = 150, endX = W - 150 - total;
+      const drift = startX + (endX - startX) * (0.5 * prog(t, 0, 5.85) + 0.5 * cubicInOut(prog(t, 0, 5.85)));
+      const cy = 600;
+      imgs.flyers.forEach((im, i) => {
+        const sp = spring(t - 0.05 - i * 0.07, 150, 19);
+        const x = drift + i * (cw + gap), y = cy - ch / 2 + (1 - sp) * 260;
+        ctx.save();
+        ctx.globalAlpha = clamp01(sp * 1.6);
+        ctx.shadowColor = 'rgba(40,30,110,0.22)'; ctx.shadowBlur = 50; ctx.shadowOffsetY = 22;
+        roundRect(x, y, cw, ch, 18); ctx.fillStyle = '#fff'; ctx.fill();
+        ctx.shadowColor = 'transparent';
+        roundRect(x, y, cw, ch, 18); ctx.clip();
+        ctx.drawImage(im, x, y, cw, ch);
+        ctx.restore();
+      });
+      const a = expoOut(prog(t, 0.15, 0.7));
+      ctx.save(); ctx.globalAlpha = a;
+      text('Social graphics', 150, 196 + (1 - a) * 14, { size: 44, weight: 600, color: C.ink, track: -0.015 });
+      text('Weekly campaign posts  ·  Instagram 4:5', 150, 240 + (1 - a) * 14, { size: 24, weight: 500, color: 'rgba(14,11,36,0.55)' });
+      ctx.restore();
+    },
+
+    end(t) {
+      bgDark(t + 4); grain(7 + Math.floor(t * 30), 0.035);
+      const x = 160;
+      rise('MOTION & VISUAL DESIGN FOR ROLLA PAY', x, 430, t, 0.1, { size: 24, weight: 600, track: 0.2, color: 'rgba(255,255,255,0.66)' });
+      rise('Ayobami Shoyombo', x - 6, 580, t, BEAT, { size: 140, weight: 650, track: -0.035, dur: 1.0 });
+      rise('Nov 2026 — Now', x, 668, t, BEAT * 2, { size: 44, weight: 500, color: 'rgba(255,255,255,0.8)' });
+      const fb = expoOut(prog(t, BEAT * 3, 0.8));
+      text("Kaze's Design", x, H - 112, { size: 26, weight: 500, alpha: fb, color: 'rgba(255,255,255,0.56)' });
+      // fade to black with the music tail
+      const out = prog(t, 4.15, 1.25);
+      if (out > 0) { ctx.fillStyle = `rgba(0,0,0,${cubicInOut(out)})`; ctx.fillRect(0, 0, W, H); }
+    },
+
+    duo() {
+      bgDark(1.2); grain(3, 0.03);
+      // slots the two 9:16 films sit in (videos are overlaid by ffmpeg)
+      const slots = [[DUO_X[0], 100, 'This is Rolla Pay', 'App teaser'], [DUO_X[1], 100, 'How to sign up', 'Onboarding walkthrough']];
+      slots.forEach(([x, y, title, sub]) => {
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 70; ctx.shadowOffsetY = 30;
+        roundRect(x, y, 462, 820, 28); ctx.fillStyle = C.ink; ctx.fill();
+        ctx.restore();
+        text(title, x, y + 820 + 58, { size: 30, weight: 600 });
+        text(sub + '  ·  9:16', x, y + 820 + 96, { size: 22, weight: 500, color: 'rgba(255,255,255,0.55)' });
+      });
+      text('App walkthroughs', 160, 196, { size: 40, weight: 600, track: -0.015 });
+      text('Vertical films for', 160, 244, { size: 24, weight: 500, color: 'rgba(255,255,255,0.55)' });
+      text('Reels & Stories', 160, 276, { size: 24, weight: 500, color: 'rgba(255,255,255,0.55)' });
+    },
+
+    mask() {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      roundRect(0, 0, 462, 820, 28); ctx.fillStyle = '#fff'; ctx.fill();
+    },
+
+    cap() {
+      ctx.clearRect(0, 0, W, H);
+      pill(56, H - 56 - 50, q.get('text') || '');
+    }
+  };
+
+  const draw = cards[card];
+  window.seek = t => { ctx.save(); draw(Math.max(0, t)); ctx.restore(); };
+  window.seek(0);
+  window.ready = true;
+})().catch(e => { window.readyError = String(e); });
+</script>
+</body>
+</html>
