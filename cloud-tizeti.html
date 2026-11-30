@@ -6,8 +6,8 @@
   <title>Tizeti Cloud | Ayobami Shoyombo</title>
   <meta name="description" content="Tizeti Cloud: sovereign cloud infrastructure built for Nigeria. Sub-10ms latency, Naira billing, and full data compliance. Designed by Ayobami Shoyombo." />
 
-  <link rel="icon" type="image/png" href="assets/logo.png" />
-  <link rel="apple-touch-icon" href="assets/logo.png" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
 
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="Ayobami Shoyombo" />
@@ -25,23 +25,12 @@
   <meta name="twitter:image" content="https://portfolio-three-pi-nk8lbiajdn.vercel.app/assets/logo.png" />
   <meta name="twitter:image:alt" content="Kaze's Design | Ayobami Shoyombo" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&display=swap" />
-    <script src="https://cdn.tailwindcss.com"></script>
-  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{sans:['"Open Sans"','Arial','sans-serif']}}}}</script>
+  <link rel="stylesheet" href="css/utilities.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body class="bg-[#111111] text-[#f0f0ee] font-sans text-[18px] leading-[1.5] tracking-[-0.006em] antialiased">
   <a class="skip-link" href="#case">Skip to content</a>
 
-  <div class="page-loader fixed inset-0 z-[200] bg-[#111111] flex items-center justify-center opacity-100 visible transition-[opacity,visibility] duration-500" id="pageLoader" aria-hidden="true">
-    <div class="flex flex-col items-center gap-[14px]">
-      <span class="text-[0.72rem] font-medium uppercase tracking-[0.2em] tabular-nums text-[#888888]" id="loaderPercent">0%</span>
-      <div class="relative w-[130px] h-[2px] bg-[#2a2a2a] overflow-hidden"><span class="loader-fill bg-[#f0f0ee]"></span></div>
-    </div>
-  </div>
 
   <!-- ===================== HEADER ===================== -->
   <header class="bg-[#1c1c1c]" id="top">
@@ -90,7 +79,7 @@
 
         <!-- Lead image -->
         <figure class="reveal bg-[#1e1e1e] rounded-[4px] overflow-hidden my-[clamp(30px,6vh,64px)]">
-          <img src="assets/Cloud Tizeti/Desktop - 7.png" alt="Tizeti Cloud desktop dashboard" loading="lazy" class="w-full h-auto block" />
+          <a class="full-image" href="assets/Cloud Tizeti/Desktop - 7.png" title="Open full-resolution image"><img src="assets/screens/tizeti-dashboard-800.webp" srcset="assets/screens/tizeti-dashboard-480.webp 480w, assets/screens/tizeti-dashboard-800.webp 800w, assets/screens/tizeti-dashboard-1200.webp 1200w" sizes="(max-width: 1244px) 90vw, 1120px" width="1440" height="1024" decoding="async" alt="Tizeti Cloud desktop dashboard" loading="lazy" class="w-full h-auto block" /></a>
           <figcaption class="text-[0.85rem] leading-[1.45] text-[#555555] px-[clamp(16px,2vw,24px)] py-[14px]">Tizeti Cloud: a locally hosted cloud platform built specifically for the Nigerian digital ecosystem.</figcaption>
         </figure>
 
@@ -116,9 +105,9 @@
         <section class="pt-[clamp(34px,6vh,64px)]">
           <h2 class="reveal text-[0.78rem] font-medium uppercase tracking-[0.14em] text-[#555555] pb-[clamp(16px,2.6vh,26px)] mb-[clamp(22px,3.5vh,36px)] border-b border-[#2a2a2a]">Screens</h2>
           <div class="mt-[clamp(26px,4vh,44px)] grid gap-[clamp(16px,3vh,34px)]">
-            <figure class="bg-[#1e1e1e] rounded-[4px] overflow-hidden"><img src="assets/Cloud Tizeti/LIGHT desktop.png" alt="Tizeti Cloud platform in light mode" loading="lazy" class="w-full h-auto block" /><figcaption class="text-[0.85rem] leading-[1.45] text-[#555555] px-[clamp(16px,2vw,24px)] py-[14px]">Light mode: clean, enterprise-grade layouts that make infrastructure legible and approachable.</figcaption></figure>
-            <figure class="bg-[#1e1e1e] rounded-[4px] overflow-hidden"><img src="assets/Cloud Tizeti/LIGHT MODE.png" alt="Tizeti Cloud additional screens in light mode" loading="lazy" class="w-full h-auto block" /><figcaption class="text-[0.85rem] leading-[1.45] text-[#555555] px-[clamp(16px,2vw,24px)] py-[14px]">Pricing and plan selection: tiered plans mapped to Nigerian business realities, billed in Naira.</figcaption></figure>
-            <figure class="bg-[#1e1e1e] rounded-[4px] overflow-hidden"><img src="assets/Cloud Tizeti/Frame 2147225857.png" alt="Tizeti Cloud feature and Data Locker screens" loading="lazy" class="w-full h-auto block" /><figcaption class="text-[0.85rem] leading-[1.45] text-[#555555] px-[clamp(16px,2vw,24px)] py-[14px]">Data Locker: isolated, high-performance silos with hardware-level isolation and air-gapped security options.</figcaption></figure>
+            <figure class="bg-[#1e1e1e] rounded-[4px] overflow-hidden"><a class="full-image" href="assets/Cloud Tizeti/LIGHT desktop.png" title="Open full-resolution image"><img src="assets/screens/tizeti-desktop-800.webp" srcset="assets/screens/tizeti-desktop-480.webp 480w, assets/screens/tizeti-desktop-800.webp 800w, assets/screens/tizeti-desktop-1200.webp 1200w" sizes="(max-width: 1244px) 90vw, 1120px" width="1440" height="5321" decoding="async" alt="Tizeti Cloud platform in light mode" loading="lazy" class="w-full h-auto block" /></a><figcaption class="text-[0.85rem] leading-[1.45] text-[#555555] px-[clamp(16px,2vw,24px)] py-[14px]">Light mode: clean, enterprise-grade layouts that make infrastructure legible and approachable.</figcaption></figure>
+            <figure class="bg-[#1e1e1e] rounded-[4px] overflow-hidden"><a class="full-image" href="assets/Cloud Tizeti/LIGHT MODE.png" title="Open full-resolution image"><img src="assets/screens/tizeti-pricing-800.webp" srcset="assets/screens/tizeti-pricing-480.webp 480w, assets/screens/tizeti-pricing-800.webp 800w, assets/screens/tizeti-pricing-1200.webp 1200w" sizes="(max-width: 1244px) 90vw, 1120px" width="1440" height="1024" decoding="async" alt="Tizeti Cloud additional screens in light mode" loading="lazy" class="w-full h-auto block" /></a><figcaption class="text-[0.85rem] leading-[1.45] text-[#555555] px-[clamp(16px,2vw,24px)] py-[14px]">Pricing and plan selection: tiered plans mapped to Nigerian business realities, billed in Naira.</figcaption></figure>
+            <figure class="bg-[#1e1e1e] rounded-[4px] overflow-hidden"><a class="full-image" href="assets/Cloud Tizeti/Frame 2147225857.png" title="Open full-resolution image"><img src="assets/screens/tizeti-data-locker-800.webp" srcset="assets/screens/tizeti-data-locker-480.webp 480w, assets/screens/tizeti-data-locker-800.webp 800w, assets/screens/tizeti-data-locker-1200.webp 1200w" sizes="(max-width: 1244px) 90vw, 1120px" width="1440" height="5321" decoding="async" alt="Tizeti Cloud feature and Data Locker screens" loading="lazy" class="w-full h-auto block" /></a><figcaption class="text-[0.85rem] leading-[1.45] text-[#555555] px-[clamp(16px,2vw,24px)] py-[14px]">Data Locker: isolated, high-performance silos with hardware-level isolation and air-gapped security options.</figcaption></figure>
           </div>
         </section>
 

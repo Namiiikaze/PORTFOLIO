@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "build:css": "npx --yes tailwindcss@3.4.17 -i css/tailwind-input.css -o css/utilities.css --minify",
     "dev": "vite --host 0.0.0.0",
     "start": "vite --host 0.0.0.0",
     "preview": "vite preview --host 0.0.0.0"

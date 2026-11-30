@@ -60,13 +60,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* =====================================================================
    REVEAL ANIMATION  (toggled by IntersectionObserver in main.js)
    ===================================================================== */
-.reveal {
+.reveal.awaiting-reveal {
   opacity: 0;
   transform: translateY(18px);
   transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
               transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.reveal.is-visible { opacity: 1; transform: translateY(0); }
+.reveal.awaiting-reveal.is-visible { opacity: 1; transform: translateY(0); }
 
 /* =====================================================================
    MOBILE MENU OPEN STATE  (body.menu-open toggled by main.js)
@@ -116,7 +116,7 @@ a:hover .project__media img { transform: scale(1.04); }
    ===================================================================== */
 
 :root {
-  --loader-stage-background: #07080a;
+  --loader-stage-background: #000;
   --loader-stage-text: #f0f0ee;
   --billie-floor-unit: clamp(3rem, 5vw, 5.5rem);
   --billie-floor-light: color-mix(in srgb, var(--ink) 18%, transparent);
@@ -387,3 +387,9 @@ html{scroll-behavior:smooth;scroll-padding-top:12px}
   .menu-toggle  { display: block; }
   body.menu-open .site-header { position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: transparent; }
 }
+
+.full-image { display: block; cursor: zoom-in; }
+.project__media video[data-preview-src] { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.project__media video.is-playing { opacity: 1; }
+.film-quality { margin-left: auto; max-width: 48%; padding: .35rem; font: inherit; font-size: .85rem; color-scheme: dark; background: #222; border-radius: 4px; }
+.original-film { display: inline-block; margin: .5rem 1rem; font-size: .85rem; text-decoration: underline; }
